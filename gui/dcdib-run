@@ -5,7 +5,7 @@ self=$(readlink -f "$0")
 
 case $1 in
     -s|-b) ;;
-    -c) [[ -f $2 ]] && set -- -c "$(realpath -- "$2")" ;;
+    -c|-p) [[ -f $2 ]] && set -- "$1" "$(realpath -- "$2")" ;;
     *)  [[ -f $1 ]] && set -- "$(realpath -- "$1")" "${@:2}" ;;
 esac
 

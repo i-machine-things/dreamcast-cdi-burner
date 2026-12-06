@@ -1,6 +1,9 @@
 #!/bin/bash
 
 version="v1.1.1"
+check_only=false
+practice=false
+dummy=""
 
 unmount_cd () 
 {
@@ -21,7 +24,7 @@ if [ $EUID -ne 0 ]; then
 fi
 
 if [ "$#" -ne 1 ] && [ "$#" -ne 2 ]; then
-    echo -e "Error: DCDIB requires 1 or 2 arguments.\n\nUsage:\n\ndcdib <file>       Burn using <file> as input. <file> is either a CDI file OR a supported compressed archive (7z/xz/cab/zip/gzip/bzip2/tar) containing a CDI file.\n\ndcdib -c <file>     Check the self-boot method that <file> uses, without burning. If you have a late rev 1 Sega Dreamcast that can't boot the audio+data self-boot method used by many CDI files, this option can save you from some wasted CD-Rs.\n\ndcdib -s <burn speed>      Set burn speed to <burn speed> and exit.\n\ndcdib -b <burner>      Set burner to <burner> (i.e. \"/dev/sr0\")." 
+    echo -e "Error: DCDIB requires 1 or 2 arguments.\n\nUsage:\n\ndcdib <file>       Burn using <file> as input. <file> is either a CDI file OR a supported compressed archive (7z/xz/cab/zip/gzip/bzip2/tar) containing a CDI file.\n\ndcdib -c <file>     Check the self-boot method that <file> uses, without burning. If you have a late rev 1 Sega Dreamcast that can't boot the audio+data self-boot method used by many CDI files, this option can save you from some wasted CD-Rs.\n\ndcdib -p <file>     Practice run: do everything a burn does with the laser off, so nothing is written to the CD-R.\n\ndcdib -s <burn speed>      Set burn speed to <burn speed> and exit.\n\ndcdib -b <burner>      Set burner to <burner> (i.e. \"/dev/sr0\")." 
     exit 1
 fi
 
@@ -46,8 +49,12 @@ if [ $# -eq 2 ]; then
     elif [ "$1" == "-c" ]; then
         check_only=true
         set -- "$2" "$1"
+    elif [ "$1" == "-p" ]; then
+        practice=true
+        dummy="-dummy"
+        set -- "$2" "$1"
     else
-        echo "Error: 2 arguments were given, and the first argument was not -s, -b, or -c."
+        echo "Error: 2 arguments were given, and the first argument was not -s, -b, -c, or -p."
         exit 1
     fi
 fi
@@ -72,6 +79,15 @@ echo -e "\nBurner: $burner"
 
 burn_speed=$(cat config/burn-speed.txt)
 echo -e "\nBurn speed: "$burn_speed"x"
+
+# cdrecord does not check this itself. Never risk a real burn on a drive that can't keep the laser off.
+if [ "$practice" = true ]; then
+    if [[ "$(cdrecord dev="$burner" -prcap 2>&1)" != *"Does support test writing"* ]]; then
+        echo "Error: $burner did not report that it can do a practice run (test writing). Nothing has been written."
+        exit 1
+    fi
+    echo -e "\nPractice run: the laser stays off, nothing will be written to disc."
+fi
 
 # Put temp directory in /var/tmp to guarantee enough space.
 tmp=$(mktemp -d --tmpdir -p /var/tmp dcdib.XXX)
@@ -130,9 +146,9 @@ if [ -f "$tmp/taudio01.wav" ]; then
     fi
 
     unmount_cd
-    cdrecord -speed="$burn_speed" -v dev="$burner" -dao -multi $tmp/*.wav
+    cdrecord $dummy -speed="$burn_speed" -v dev="$burner" -dao -multi $tmp/*.wav
     unmount_cd
-    cdrecord -eject -overburn -speed="$burn_speed" -v dev="$burner" -tao -xa $tmp/*.iso
+    cdrecord $dummy -eject -overburn -speed="$burn_speed" -v dev="$burner" -tao -xa $tmp/*.iso
 elif [ -f "$tmp/tdata01.iso" ]; then
     echo -e "$1 uses the data+data self-boot method. This disc will self-boot on all rev 0 and rev 1 Sega Dreamcast consoles."
     if [ "$check_only" = true ]; then
@@ -140,9 +156,9 @@ elif [ -f "$tmp/tdata01.iso" ]; then
     fi
 
     unmount_cd
-    cdrecord -speed="$burn_speed" -v dev="$burner" -tao -multi -xa $tmp/tdata01.iso
+    cdrecord $dummy -speed="$burn_speed" -v dev="$burner" -tao -multi -xa $tmp/tdata01.iso
     unmount_cd
-    cdrecord -eject -overburn -speed="$burn_speed" -v dev="$burner" -tao -xa $tmp/tdata02.iso
+    cdrecord $dummy -eject -overburn -speed="$burn_speed" -v dev="$burner" -tao -xa $tmp/tdata02.iso
 else
     echo "Error: failed to Find burn files, nothing has been burned to disc!"
     ls "$tmp"
@@ -150,4 +166,8 @@ else
 fi
 
 unmount_cd
-echo "Complete!"
+if [ "$practice" = true ]; then
+    echo "Practice run complete! Nothing was written to disc."
+else
+    echo "Complete!"
+fi

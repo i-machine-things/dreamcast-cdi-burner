@@ -11,8 +11,8 @@ if [[ -n $1 ]]; then
     [[ -f $1/dcdib && -d $1/bin ]] || { echo "No dcdib release in $1" >&2; exit 1; }
     mkdir -p "$opt"
     rm -rf "$opt/bin"
-    cp -r "$1"/{dcdib,bin,licenses,readme.md} "$opt/"
-elif [[ ! -f $opt/dcdib ]]; then
+    cp -r "$1"/{bin,licenses,readme.md} "$opt/"
+elif [[ ! -d $opt/bin ]]; then
     echo "Usage: $0 <unzipped dcdib release folder>" >&2
     exit 1
 fi
@@ -22,7 +22,8 @@ mkdir -p "$opt/config" "$bin" "$apps"
 [[ -f $opt/config/burner.txt ]] || echo /dev/sr0 > "$opt/config/burner.txt"
 [[ -f $opt/config/burn-speed.txt ]] || echo 1 > "$opt/config/burn-speed.txt"
 
-install -m 755 "$src"/{dcdib-run,burn-helper,dcdib-gui} "$opt/"
+# dcdib comes from this repo, the programs it runs from the release.
+install -m 755 "$src"/../dcdib "$src"/{dcdib-run,burn-helper,dcdib-gui} "$opt/"
 # These files get run as root, and the release ships them world-writable.
 chmod -R go-w "$opt"
 chmod 700 "$opt"
