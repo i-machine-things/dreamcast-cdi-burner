@@ -101,7 +101,7 @@ If your using 2 arguments:
 
 `dcdib -c <file>        Check the self-boot method that <file> uses, without burning. If you have a late rev 1 Sega Dreamcast that can't boot the audio+data self-boot method used by many CDI files, this option can save you from some wasted CD-Rs.`
 
-`dcdib -p <file>        Practice run: do everything a burn does with the laser off, so nothing is written to the CD-R. Your burner has to support this (test writing), DCDIB checks before starting. The disc is ejected at the end.`
+`dcdib -d <file>        Dry run: do everything a burn does with the laser off, so nothing is written to the CD-R. Your burner has to support this (test writing), DCDIB checks before starting. The disc is ejected at the end.`
 
 `dcdib -s <burn speed>       Set burn speed to <burn speed> and exit.`
 

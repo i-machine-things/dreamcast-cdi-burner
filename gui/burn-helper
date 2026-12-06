@@ -1,5 +1,5 @@
 #!/bin/bash
-# Started as root by dcdib-gui (through pkexec): burn-helper [-p] <cdi file>
+# Started as root by dcdib-gui (through pkexec): burn-helper [-d] <cdi file>
 # The GUI can't signal a root process, so it writes "cancel" to our stdin.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 

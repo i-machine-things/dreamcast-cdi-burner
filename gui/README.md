@@ -24,6 +24,6 @@ After editing anything here, run `./install.sh` again without the folder.
 
 Choosing a file checks it without root: archives are unpacked to `/var/tmp`, and
 `cdirip -info` reads the track layout. Burn runs `burn-helper` through `pkexec`, which
-runs the `dcdib` script on the checked CDI. Practice does the same with `dcdib -p`, which
+runs the `dcdib` script on the checked CDI. Dry Run does the same with `dcdib -d`, which
 keeps the laser off. Burner and speed are stored in
 dcdib's own `config/` files, so the command and the window share them.
