@@ -13,16 +13,24 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, Qt, QTimer
-from PySide6.QtGui import QFontDatabase, QIcon
-from PySide6.QtWidgets import (
-    QApplication, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
-    QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
-    QVBoxLayout, QWidget,
-)
+try:
+    from PySide6.QtCore import QProcess, QSettings, Qt, QTimer
+    from PySide6.QtGui import QFontDatabase, QIcon
+    from PySide6.QtWidgets import (
+        QApplication, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+        QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
+        QVBoxLayout, QWidget,
+    )
+except ImportError:  # Debian 12 and Ubuntu 24.04 don't package PySide6
+    from PyQt6.QtCore import QProcess, QSettings, Qt, QTimer
+    from PyQt6.QtGui import QFontDatabase, QIcon
+    from PyQt6.QtWidgets import (
+        QApplication, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+        QLineEdit, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton,
+        QVBoxLayout, QWidget,
+    )
 
 HERE = Path(__file__).resolve().parent
-CONFIG = HERE / "config"
 TMP = "/var/tmp"  # where dcdib unpacks too
 SPEEDS = (1, 2, 4, 8, 10, 12, 16, 24, 32, 40, 48)
 SECTORS_80_MIN = 80 * 60 * 75
@@ -92,19 +100,13 @@ def disc_problem(device):
     return ""
 
 
-def read_config(name, default):
-    try:
-        return (CONFIG / name).read_text().strip() or default
-    except OSError:
-        return default
-
-
 class Window(QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Dreamcast CDI Burner")
         self.setAcceptDrops(True)
 
+        self.settings = QSettings("dcdib", "dcdib-gui")
         self.proc = None         # the running check or burn
         self.burning = False     # also during a dry run
         self.dry_run = False
@@ -133,13 +135,11 @@ class Window(QWidget):
         self.drive = QComboBox(sizeAdjustPolicy=QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.drive.activated.connect(self.save_drive)
         self.speed = QComboBox()
-        saved = read_config("burn-speed.txt", "1")
-        speeds = {*SPEEDS, int(saved)} if saved.isdigit() else SPEEDS
-        for s in sorted(speeds):
+        for s in SPEEDS:
             self.speed.addItem(f"{s}x", str(s))
-        self.speed.setCurrentIndex(max(0, self.speed.findData(saved)))
+        self.speed.setCurrentIndex(max(0, self.speed.findData(self.settings.value("speed"))))
         self.speed.activated.connect(
-            lambda: self.save_config("burn-speed.txt", self.speed.currentData()))
+            lambda: self.settings.setValue("speed", self.speed.currentData()))
 
         form = QFormLayout()
         form.addRow("Image:", file_row)
@@ -236,22 +236,12 @@ class Window(QWidget):
         for device, label in drives:
             self.drive.addItem(label, device)
         self.drive.setCurrentIndex(
-            max(0, self.drive.findData(read_config("burner.txt", "/dev/sr0"))))
+            max(0, self.drive.findData(self.settings.value("burner"))))
 
     def save_drive(self):
-        self.save_config("burner.txt", self.drive.currentData())
+        self.settings.setValue("burner", self.drive.currentData())
         self.burn_problem = ""
         self.refresh()
-
-    def save_config(self, name, value):
-        """Same files `dcdib -s` and `dcdib -b` write."""
-        try:
-            CONFIG.mkdir(exist_ok=True)
-            (CONFIG / name).write_text(f"{value}\n")
-            return True
-        except OSError as e:
-            QMessageBox.warning(self, self.windowTitle(), f"Could not save the setting: {e}")
-            return False
 
     def show_log(self, shown):
         self.log.setVisible(shown)
@@ -414,9 +404,6 @@ class Window(QWidget):
             self.burn_problem = f"Not enough free space in {TMP} to unpack the image."
             self.refresh()
             return
-        if not (self.save_config("burner.txt", self.drive.currentData())
-                and self.save_config("burn-speed.txt", self.speed.currentData())):
-            return
 
         self.burning = True
         self.dry_run = dry_run
@@ -426,8 +413,9 @@ class Window(QWidget):
         self.tracks_seen = []
         self.log.clear()
         self.set_progress("Preparing…")
-        self.run(["pkexec", str(HERE / "burn-helper"), *(["-d"] if dry_run else []),
-                  str(self.image)],
+        self.run(["pkexec", str(HERE / "burn-helper"),
+                  self.drive.currentData(), self.speed.currentData(),
+                  *(["-d"] if dry_run else []), str(self.image)],
                  self.burn_done, self.burn_output, stdin=True)
 
     def burn_output(self, text):

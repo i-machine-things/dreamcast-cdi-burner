@@ -13,6 +13,12 @@ unmount_cd ()
     )> /dev/null 2>&1  || true
 }
 
+# Make the config belong to whoever owns DCDIB's directory: you for an unzipped release, root for the .deb.
+own_config ()
+{
+    chown -R --reference="$(dirname "$0")" "$(dirname "$0")"/config
+}
+
 echo -e "Dreamcast CDI Burner (DCDIB) $version\n(c) 2024, Alex Free (3-BSD)\n"
 
 # Now that we are sure we are in the directory of this script, we can add all the self-contained binaries we need to the $PATH used within this script.
@@ -37,13 +43,13 @@ if [ $# -eq 2 ]; then
 
         mkdir -p "$(dirname "$0")"/config
         echo "$2" > "$(dirname "$0")"/config/burn-speed.txt
-        chmod -R 777 "$(dirname "$0")"/config
+        own_config
         echo "Burn speed set to \"$2"\"
         exit 0
     elif [ "$1" == "-b" ]; then
         mkdir -p "$(dirname "$0")"/config
         echo "$2" > "$(dirname "$0")"/config/burner.txt
-        chmod -R 777 "$(dirname "$0")"/config
+        own_config
         echo "Burner set to \"$2"\"
         exit 0 
     elif [ "$1" == "-c" ]; then
@@ -63,7 +69,7 @@ if [ ! -f ""$(dirname "$0")"/config/burn-speed.txt" ]; then
     mkdir -p "$(dirname "$0")"/config
     echo "Burn speed config not found, setting to default speed of 1x"
     echo 1 > "$(dirname "$0")"/config/burn-speed.txt
-    chmod -R 777 "$(dirname "$0")"/config
+    own_config
 
 fi
 
@@ -71,13 +77,14 @@ if [ ! -f ""$(dirname "$0")"/config/burner.txt" ]; then
     mkdir -p "$(dirname "$0")"/config
     echo "Burner config not found, setting to default value of /dev/sr0"
     echo "/dev/sr0" > "$(dirname "$0")"/config/burner.txt
-    chmod -R 777 "$(dirname "$0")"/config
+    own_config
 fi
 
-burner=$(cat config/burner.txt)
+# The GUI keeps its own settings, and passes them in these.
+burner="${DCDIB_BURNER:-$(cat config/burner.txt)}"
 echo -e "\nBurner: $burner"
 
-burn_speed=$(cat config/burn-speed.txt)
+burn_speed="${DCDIB_SPEED:-$(cat config/burn-speed.txt)}"
 echo -e "\nBurn speed: "$burn_speed"x"
 
 # cdrecord does not check this itself. Never risk a real burn on a drive that can't keep the laser off.
