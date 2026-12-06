@@ -14,7 +14,7 @@ while kill -0 "$pid" 2>/dev/null; do
         # Retry, as setsid may not have made the process group yet.
         while [[ $line == cancel ]] && kill -0 "$pid" 2>/dev/null; do
             kill -TERM -- "-$pid" 2>/dev/null && break
-            sleep 0.1
+            sleep 0.01
         done
     elif (( $? <= 128 )); then
         break # stdin closed, not a timeout: the GUI is gone, let the burn finish
