@@ -85,6 +85,8 @@ def disc_problem(device):
     props = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
     if "ID_CDROM_MEDIA" not in props:
         return "Insert a blank CD-R."
+    if "ID_CDROM_MEDIA_CD" in props:  # a finished CD-R looks like a pressed CD
+        return "The disc in the drive is not blank."
     if "ID_CDROM_MEDIA_CD_R" not in props:
         return "The disc in the drive is not a CD-R."
     if props.get("ID_CDROM_MEDIA_STATE") != "blank":
@@ -365,7 +367,11 @@ class Window(QWidget):
             self.image_problem = ("Not a CDI image or a readable archive. "
                                   "The download may be damaged or unfinished.")
         elif images == 1:
-            self.unpacked = tempfile.TemporaryDirectory(prefix="dcdib-gui.", dir=TMP)
+            try:
+                self.unpacked = tempfile.TemporaryDirectory(prefix="dcdib-gui.", dir=TMP)
+            except OSError as e:
+                self.image_problem = f"Could not make a folder in {TMP} to unpack this: {e.strerror}."
+                return
             self.set_progress("Unpacking… %p%", 100)
             self.run(tool("7za", "e", "-y", "-bsp1", "-r", "-ssc-", f"-o{self.unpacked.name}",
                           "--", path, "*.cdi"),
@@ -404,7 +410,6 @@ class Window(QWidget):
 
     def start_burn(self, dry_run=False):
         self.burn_problem = ""
-        # dcdib doesn't notice if it runs out of space unpacking, and burns what it has.
         try:
             size = self.image.stat().st_size
         except OSError:
