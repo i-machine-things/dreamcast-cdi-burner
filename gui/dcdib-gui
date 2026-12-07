@@ -523,7 +523,7 @@ def main():
     app.setApplicationName("dcdib-gui")
     app.setApplicationDisplayName("Dreamcast CDI Burner")
     app.setDesktopFileName("dcdib-gui")
-    app.setWindowIcon(QIcon.fromTheme("media-optical-recordable"))
+    app.setWindowIcon(QIcon.fromTheme("dcdib-gui"))
     window = Window()
     window.show()
     if len(sys.argv) > 1:
