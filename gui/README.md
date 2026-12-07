@@ -36,7 +36,7 @@ instead of the `.deb` if you have both.
 Choosing a file checks it without root: archives are unpacked to `/var/tmp`, and
 `cdirip -info` reads the track layout. Burn runs `burn-helper` through `pkexec`, which
 runs the `dcdib` script on the checked CDI. Dry Run does the same with `dcdib -d`, which
-keeps the laser off. The window keeps
+keeps the laser off and tests only the bigger session. The window keeps
 its burner and speed in `~/.config/dcdib/`, separate from the ones `dcdib -b` and `dcdib -s` set.
 
 ## Releasing

@@ -4,6 +4,8 @@ version="v1.1.1"
 check_only=false
 dry_run=false
 dummy=""
+skip_session=""
+dry_run_started=false
 
 unmount_cd () 
 {
@@ -30,7 +32,7 @@ if [ $EUID -ne 0 ]; then
 fi
 
 if [ "$#" -ne 1 ] && [ "$#" -ne 2 ]; then
-    echo -e "Error: DCDIB requires 1 or 2 arguments.\n\nUsage:\n\ndcdib <file>       Burn using <file> as input. <file> is either a CDI file OR a supported compressed archive (7z/xz/cab/zip/gzip/bzip2/tar) containing a CDI file.\n\ndcdib -c <file>     Check the self-boot method that <file> uses, without burning. If you have a late rev 1 Sega Dreamcast that can't boot the audio+data self-boot method used by many CDI files, this option can save you from some wasted CD-Rs.\n\ndcdib -d <file>     Dry run: do everything a burn does with the laser off, so nothing is written to the CD-R.\n\ndcdib -s <burn speed>      Set burn speed to <burn speed> and exit.\n\ndcdib -b <burner>      Set burner to <burner> (i.e. \"/dev/sr0\")." 
+    echo -e "Error: DCDIB requires 1 or 2 arguments.\n\nUsage:\n\ndcdib <file>       Burn using <file> as input. <file> is either a CDI file OR a supported compressed archive (7z/xz/cab/zip/gzip/bzip2/tar) containing a CDI file.\n\ndcdib -c <file>     Check the self-boot method that <file> uses, without burning. If you have a late rev 1 Sega Dreamcast that can't boot the audio+data self-boot method used by many CDI files, this option can save you from some wasted CD-Rs.\n\ndcdib -d <file>     Dry run: test the bigger of the two sessions with the laser off, so nothing is written to the CD-R.\n\ndcdib -s <burn speed>      Set burn speed to <burn speed> and exit.\n\ndcdib -b <burner>      Set burner to <burner> (i.e. \"/dev/sr0\")." 
     exit 1
 fi
 
@@ -102,6 +104,10 @@ tmp=$(mktemp -d --tmpdir -p /var/tmp dcdib.XXX)
 # When this script exits, automatically delete the temp directory.
 cleanup() 
 { 
+    # The drive acts as if a dry run were really on the disc until the disc is reloaded.
+    if [ "$dry_run_started" = true ]; then
+        cdrecord dev="$burner" -eject > /dev/null 2>&1 || true
+    fi
     if [[ -e "$tmp" ]]; then
         echo "Clearing temp files..."  
         rm -r "$tmp"   
@@ -168,6 +174,35 @@ if [ -z "$second_session" ]; then
     exit 1
 fi
 
+# After a dry run of one session the drive refuses the other, so only do the bigger one.
+if [ "$dry_run" = true ]; then
+    if [ -f "$tmp/taudio01.wav" ]; then
+        first_size=$(cat $tmp/*.wav | wc -c)
+        second_size=$(cat $tmp/*.iso | wc -c)
+    else
+        first_size=$(stat -c %s $tmp/tdata01.iso)
+        second_size=$(stat -c %s $tmp/tdata02.iso)
+    fi
+    if [ "$first_size" -gt "$second_size" ]; then
+        skip_session=2
+    else
+        skip_session=1
+    fi
+fi
+
+# burn_session <1 or 2> <cdrecord options and files>
+burn_session ()
+{
+    if [ "$1" == "$skip_session" ]; then
+        echo "Dry run: skipping session $1, the smaller one."
+        return
+    fi
+    shift
+    dry_run_started=$dry_run
+    unmount_cd
+    cdrecord $dummy "$@"
+}
+
 set -e
 
 # There are 2 different main kinds of CDI images that we need to burn differently. DATA session 1 + DATA session 2 and AUDIO session 1 + AUDIO session 2.
@@ -183,20 +218,16 @@ if [ -f "$tmp/taudio01.wav" ]; then
         exit 0
     fi
 
-    unmount_cd
-    cdrecord $dummy -speed="$burn_speed" -v dev="$burner" -dao -multi $tmp/*.wav
-    unmount_cd
-    cdrecord $dummy -eject -overburn -speed="$burn_speed" -v dev="$burner" -tao -xa $tmp/*.iso
+    burn_session 1 -speed="$burn_speed" -v dev="$burner" -dao -multi $tmp/*.wav
+    burn_session 2 -eject -overburn -speed="$burn_speed" -v dev="$burner" -tao -xa $tmp/*.iso
 elif [ -f "$tmp/tdata01.iso" ]; then
     echo -e "$1 uses the data+data self-boot method. This disc will self-boot on all rev 0 and rev 1 Sega Dreamcast consoles."
     if [ "$check_only" = true ]; then
         exit 0
     fi
 
-    unmount_cd
-    cdrecord $dummy -speed="$burn_speed" -v dev="$burner" -tao -multi -xa $tmp/tdata01.iso
-    unmount_cd
-    cdrecord $dummy -eject -overburn -speed="$burn_speed" -v dev="$burner" -tao -xa $tmp/tdata02.iso
+    burn_session 1 -speed="$burn_speed" -v dev="$burner" -tao -multi -xa $tmp/tdata01.iso
+    burn_session 2 -eject -overburn -speed="$burn_speed" -v dev="$burner" -tao -xa $tmp/tdata02.iso
 else
     echo "Error: failed to Find burn files, nothing has been burned to disc!"
     ls "$tmp"
