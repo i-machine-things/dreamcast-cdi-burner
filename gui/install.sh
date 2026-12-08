@@ -31,5 +31,6 @@ chmod 700 "$opt"
 ln -sfn "$opt/dcdib-run" "$bin/dcdib"
 ln -sfn "$opt/dcdib-gui" "$bin/dcdib-gui"
 sed "s|@BIN@|$bin|" "$src/dcdib-gui.desktop" > "$apps/dcdib-gui.desktop"
+install -Dm 644 "$src/dcdib-gui.svg" -t "$HOME/.local/share/icons/hicolor/scalable/apps"
 update-desktop-database "$apps" 2>/dev/null || true
 echo "Installed to $opt"
